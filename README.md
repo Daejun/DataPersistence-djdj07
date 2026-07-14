@@ -29,10 +29,12 @@ REPL 모드:
 > exit
 ```
 
-단일 명령 모드:
+단일 명령 모드(`<file> <command> [args...]` — 매 실행마다 새 프로세스이므로 파일 로드와 명령 실행을 함께 전달해야 한다):
 
 ```
-./build/src/json_crud load examples/sample.json
+./build/src/json_crud examples/sample.json get users[0].name
+./build/src/json_crud examples/sample.json set users[0].name '"Alicia"'
+./build/src/json_crud help
 ```
 
 ## 테스트

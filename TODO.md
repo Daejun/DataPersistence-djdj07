@@ -4,7 +4,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 
 ## 버그 / 설계 결함
 
-- [ ] **단일 명령 모드가 상태를 유지하지 못함**: `json_crud load a.json` 후 별도 프로세스로 `json_crud get x`를 실행하면 `document_`가 초기화되어 "먼저 load하세요" 오류가 난다. `CommandDispatcher`가 매 실행마다 새로 생성되기 때문. 각 명령이 파일 경로를 직접 받아 매번 로드하도록 바꾸거나, 단일 명령 모드 자체를 재검토해야 한다(PRD F-25).
+- [x] ~~단일 명령 모드가 상태를 유지하지 못함~~ → CLI 문법을 `json_crud <file> <command> [args...]`로 바꿔 `load`와 실제 명령이 항상 같은 프로세스 안에서 함께 실행되도록 했다(`main.cpp`). `json_crud help`만 파일 없이 예외적으로 허용한다. REPL 모드(인자 없이 실행)는 그대로 유지(PRD F-25).
 - [x] ~~삭제 시 확인 프롬프트 없음~~ → `CommandDispatcher`(콘솔 I/O 담당 계층)에 확인 프롬프트를 추가했다. `CommandProcessor`(순수 로직)는 손대지 않고, I/O 어댑터인 `CommandDispatcher::execute`에서 `delete` 명령을 가로채 `'경로' 경로를 삭제할까요? ... y`를 확인한 뒤에만 실제 삭제를 위임한다. `delete <path> --force`로 확인을 건너뛸 수 있다(PRD F-10). REPL/스모크 테스트로 취소·확인·`--force` 세 경로 모두 확인함.
 
 ## 기능 미구현 (PRD 대비)
