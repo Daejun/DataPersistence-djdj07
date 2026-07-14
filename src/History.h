@@ -14,6 +14,8 @@ struct HistoryEntry {
     std::string path;
     nlohmann::json oldValue;
     nlohmann::json newValue;
+
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE(HistoryEntry, timestamp, operation, path, oldValue, newValue)
 };
 
 class History {
