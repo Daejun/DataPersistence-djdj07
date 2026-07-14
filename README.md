@@ -9,7 +9,7 @@ cmake -S . -B build
 cmake --build build
 ```
 
-CMake의 `FetchContent`가 빌드 시 [nlohmann/json](https://github.com/nlohmann/json)과 [Catch2](https://github.com/catchorg/Catch2)를 자동으로 내려받는다(인터넷 연결 필요).
+CMake의 `FetchContent`가 빌드 시 [nlohmann/json](https://github.com/nlohmann/json)과 [GoogleTest](https://github.com/google/googletest)를 자동으로 내려받는다(인터넷 연결 필요).
 
 ## 실행
 
@@ -46,13 +46,14 @@ src/
   JsonDocument.*       JSON 파일 로드/저장(atomic write)
   Crud.*               경로 기반 조회/생성/수정/삭제
   Search.*             키 기반 트리 검색
-  SchemaValidator.*     type/required/properties 기반 최소 스키마 검증
+  SchemaValidator.*     type/required/properties 기반 재귀적 스키마 검증
   History.*            변경 이력 기록(JSON Lines)
-  Backup.*             저장 전 백업 파일 생성
-  CommandDispatcher.*   명령어 파싱 및 각 기능 연결
+  Backup.*             저장 전 백업 파일 생성(시계 주입 가능)
+  CommandProcessor.*    명령 해석/실행(순수 로직, std::string 반환)
+  CommandDispatcher.*   CommandProcessor 결과를 콘솔에 출력하는 얇은 어댑터
   Repl.*                대화형 콘솔 루프
   main.cpp              REPL / 단일 명령 모드 진입점
-tests/                 Catch2 기반 단위 테스트
+tests/                 GoogleTest 기반 단위 테스트
 examples/              샘플 JSON 및 스키마
 ```
 
@@ -61,7 +62,9 @@ examples/              샘플 JSON 및 스키마
 이 구조는 PRD의 뼈대를 코드로 옮긴 초기 스캐폴드다. 아래는 PRD 대비 단순화되었거나 아직 구현되지 않은 부분이다.
 
 - 검색은 키 이름 완전 일치만 지원(PRD F-13의 비교 연산자 `==`, `>`, `contains` 등 미구현)
-- 스키마 검증은 루트 레벨 `type`/`required`/`properties.type`만 검사(중첩 스키마, 패턴/범위 검사 미구현)
+- 스키마 검증은 `type`/`required`/`properties.type`을 임의 깊이까지 재귀적으로 검사하지만, 배열 아이템 스키마·패턴/범위(min/max, regex) 검사는 미구현(F-17)
 - 원본 JSON의 키 순서·포맷 보존은 nlohmann::json 기본 동작에 의존(PRD F-3의 완전한 스타일 보존은 별도 작업 필요)
 - 백업/이력 보관 정책(최대 개수, 만료 기간) 및 롤백 명령 미구현
 - 삭제 확인 프롬프트(F-10) 미구현 — 현재는 즉시 삭제
+
+리팩토링 진행 상황과 남은 구조적 이슈는 [TODO.md](TODO.md)를 참고.

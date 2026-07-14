@@ -1,4 +1,4 @@
-#include <catch2/catch_test_macros.hpp>
+#include <gtest/gtest.h>
 
 #include <algorithm>
 #include <string>
@@ -10,7 +10,7 @@
 
 using namespace jsoncrud;
 
-TEST_CASE("Search::findByKey finds all occurrences of a key in nested objects and arrays") {
+TEST(SearchTest, FindByKeyFindsAllOccurrencesInNestedObjectsAndArrays) {
     nlohmann::json root = {
         {"name", "root"},
         {"users", nlohmann::json::array({
@@ -21,22 +21,22 @@ TEST_CASE("Search::findByKey finds all occurrences of a key in nested objects an
 
     auto matches = Search::findByKey(root, "name");
 
-    REQUIRE(matches.size() == 3);
+    ASSERT_EQ(matches.size(), 3u);
 
     std::vector<std::string> paths;
     for (const auto& m : matches) {
         paths.push_back(m.path);
     }
 
-    REQUIRE(std::find(paths.begin(), paths.end(), "name") != paths.end());
-    REQUIRE(std::find(paths.begin(), paths.end(), "users[0].name") != paths.end());
-    REQUIRE(std::find(paths.begin(), paths.end(), "users[1].name") != paths.end());
+    EXPECT_NE(std::find(paths.begin(), paths.end(), "name"), paths.end());
+    EXPECT_NE(std::find(paths.begin(), paths.end(), "users[0].name"), paths.end());
+    EXPECT_NE(std::find(paths.begin(), paths.end(), "users[1].name"), paths.end());
 }
 
-TEST_CASE("Search::findByKey returns an empty vector when no key matches") {
+TEST(SearchTest, FindByKeyReturnsEmptyVectorWhenNoKeyMatches) {
     nlohmann::json root = {{"name", "root"}, {"value", 1}};
 
     auto matches = Search::findByKey(root, "missing");
 
-    REQUIRE(matches.empty());
+    EXPECT_TRUE(matches.empty());
 }

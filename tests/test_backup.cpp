@@ -1,4 +1,4 @@
-#include <catch2/catch_test_macros.hpp>
+#include <gtest/gtest.h>
 
 #include <chrono>
 #include <filesystem>
@@ -20,7 +20,7 @@ std::filesystem::path makeTempFile(const std::string& name, const std::string& c
 
 } // namespace
 
-TEST_CASE("Backup uses an injected clock to name the backup file") {
+TEST(BackupTest, UsesAnInjectedClockToNameTheBackupFile) {
     auto tempDir = std::filesystem::temp_directory_path() / "json_crud_backup_test_clock";
     std::filesystem::remove_all(tempDir);
     auto source = makeTempFile("json_crud_backup_source_clock.json", "{}");
@@ -30,14 +30,14 @@ TEST_CASE("Backup uses an injected clock to name the backup file") {
 
     auto dest = backup.createBackup(source);
 
-    REQUIRE(dest.string().find("123456789") != std::string::npos);
-    REQUIRE(std::filesystem::exists(dest));
+    EXPECT_NE(dest.string().find("123456789"), std::string::npos);
+    EXPECT_TRUE(std::filesystem::exists(dest));
 
     std::filesystem::remove_all(tempDir);
     std::filesystem::remove(source);
 }
 
-TEST_CASE("Backup produces unique filenames even when the clock reading repeats") {
+TEST(BackupTest, ProducesUniqueFilenamesEvenWhenTheClockReadingRepeats) {
     auto tempDir = std::filesystem::temp_directory_path() / "json_crud_backup_test_collision";
     std::filesystem::remove_all(tempDir);
     auto source = makeTempFile("json_crud_backup_source_collision.json", "{}");
@@ -48,9 +48,9 @@ TEST_CASE("Backup produces unique filenames even when the clock reading repeats"
     auto dest1 = backup.createBackup(source);
     auto dest2 = backup.createBackup(source);
 
-    REQUIRE(dest1 != dest2);
-    REQUIRE(std::filesystem::exists(dest1));
-    REQUIRE(std::filesystem::exists(dest2));
+    EXPECT_NE(dest1, dest2);
+    EXPECT_TRUE(std::filesystem::exists(dest1));
+    EXPECT_TRUE(std::filesystem::exists(dest2));
 
     std::filesystem::remove_all(tempDir);
     std::filesystem::remove(source);
