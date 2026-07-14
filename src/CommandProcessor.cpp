@@ -159,7 +159,7 @@ std::string CommandProcessor::cmdHelp() const {
         "  get <path>\n"
         "  set <path> <json_value>\n"
         "  add <path> <json_value>\n"
-        "  delete <path>\n"
+        "  delete <path> [--force]\n"
         "  search <key>\n"
         "  validate <schema_file>\n"
         "  history\n"

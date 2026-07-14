@@ -5,7 +5,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 ## 버그 / 설계 결함
 
 - [ ] **단일 명령 모드가 상태를 유지하지 못함**: `json_crud load a.json` 후 별도 프로세스로 `json_crud get x`를 실행하면 `document_`가 초기화되어 "먼저 load하세요" 오류가 난다. `CommandDispatcher`가 매 실행마다 새로 생성되기 때문. 각 명령이 파일 경로를 직접 받아 매번 로드하도록 바꾸거나, 단일 명령 모드 자체를 재검토해야 한다(PRD F-25).
-- [ ] **삭제 시 확인 프롬프트 없음**: `delete` 명령이 즉시 실행됨. PRD F-10은 확인 프롬프트(및 강제 옵션)를 요구한다.
+- [x] ~~삭제 시 확인 프롬프트 없음~~ → `CommandDispatcher`(콘솔 I/O 담당 계층)에 확인 프롬프트를 추가했다. `CommandProcessor`(순수 로직)는 손대지 않고, I/O 어댑터인 `CommandDispatcher::execute`에서 `delete` 명령을 가로채 `'경로' 경로를 삭제할까요? ... y`를 확인한 뒤에만 실제 삭제를 위임한다. `delete <path> --force`로 확인을 건너뛸 수 있다(PRD F-10). REPL/스모크 테스트로 취소·확인·`--force` 세 경로 모두 확인함.
 
 ## 기능 미구현 (PRD 대비)
 
@@ -19,10 +19,10 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 
 ## 품질 / 인프라
 
-- [ ] `get`이 내부적으로 `nlohmann::json` 전체를 복사(`Crud::get`)해서 조회함 — 대용량 파일에서 비효율적. const 버전의 `resolve`를 만들어 복사 없이 조회하도록 개선.
+- [x] ~~`get`이 내부적으로 `nlohmann::json` 전체를 복사(`Crud::get`)해서 조회함~~ → `stepConst(const json*, PathSegment)` 헬퍼를 추가해 문서 전체가 아니라 최종 노드 하나만 복사하도록 바꿨다. `Append` 세그먼트(`path[]`로 끝나는 조회)만 예외인데, 기존에는 복사본에 실제로 push_back한 뒤 그 값(항상 `null`)을 반환했었다 — 이제는 정적 `null` 상수를 반환해 관측 가능한 결과(항상 `null`)를 그대로 유지한다.
 - [x] ~~CRUD/Search/History/Backup 각각에 대한 단위 테스트 없음~~ → `Crud`/`Search`/`SchemaValidator`/`Backup`/`History` 전부 테스트 추가 완료(`tests/test_crud.cpp`, `tests/test_search.cpp`, `tests/test_schema_validator.cpp`, `tests/test_backup.cpp`, `tests/test_history.cpp`). `History`는 실제 파일 I/O를 임시 디렉터리에 대해 직접 수행하는 방식으로 테스트(`record`→`load` 라운드트립, 다중 기록 순서 보존, 존재하지 않는 로그 파일 조회, null old/new 값 보존).
 - [ ] 대용량 파일(NF-1)에 대한 성능 측정/스트리밍 파싱 검토 없음.
-- [ ] **`CommandProcessor`는 이제 테스트 가능하지만 아직 테스트가 없음**: 2단계에서 `cmd*`가 `std::string`을 반환하도록 분리되어 `std::cout` 없이도 `execute(args)`의 반환값만으로 단위 테스트할 수 있게 됐다. `load`/`get`/`set`/`add`/`delete`/`search`/`validate`/`history`/오류 케이스(사용법, 알 수 없는 명령어, 스키마 파일 없음)에 대한 테스트를 `tests/test_command_processor.cpp`로 추가할 것.
+- [x] ~~`CommandProcessor`는 이제 테스트 가능하지만 아직 테스트가 없음~~ → `tests/test_command_processor.cpp`(13케이스) 추가: load/get/set/add/delete/search/validate/history 각각의 성공 경로, set의 디스크 반영 확인, 로드 전 명령·인자 누락·알 수 없는 명령어의 통일된 `오류: ` 접두사 확인. `CommandDispatcher`의 삭제 확인 프롬프트(콘솔 I/O)는 여전히 자동화 테스트 없이 수동 스모크 테스트로만 검증했다 — 필요해지면 `std::cin`을 주입 가능하게 바꿔야 한다.
 
 ## 리팩토링 로드맵 (클린 코드 → 실행 순서)
 

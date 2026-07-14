@@ -20,6 +20,9 @@ REPL 모드:
 > load examples/sample.json
 > get users[0].name
 > set users[0].name "Alicia"
+> delete users[1]
+'users[1]' 경로를 삭제할까요? 계속하려면 y를 입력하세요: y
+> delete users[1] --force
 > search name
 > validate examples/schema.json
 > history
@@ -65,6 +68,5 @@ examples/              샘플 JSON 및 스키마
 - 스키마 검증은 `type`/`required`/`properties.type`을 임의 깊이까지 재귀적으로 검사하지만, 배열 아이템 스키마·패턴/범위(min/max, regex) 검사는 미구현(F-17)
 - 원본 JSON의 키 순서·포맷 보존은 nlohmann::json 기본 동작에 의존(PRD F-3의 완전한 스타일 보존은 별도 작업 필요)
 - 백업/이력 보관 정책(최대 개수, 만료 기간) 및 롤백 명령 미구현
-- 삭제 확인 프롬프트(F-10) 미구현 — 현재는 즉시 삭제
 
 리팩토링 진행 상황과 남은 구조적 이슈는 [TODO.md](TODO.md)를 참고.

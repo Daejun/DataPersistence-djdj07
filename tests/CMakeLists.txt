@@ -13,6 +13,7 @@ add_executable(json_crud_tests
     test_schema_validator.cpp
     test_backup.cpp
     test_history.cpp
+    test_command_processor.cpp
 )
 target_link_libraries(json_crud_tests PRIVATE json_crud_core GTest::gtest_main)
 

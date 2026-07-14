@@ -50,6 +50,39 @@ nlohmann::json* step(nlohmann::json* current, const PathSegment& seg, bool creat
     throw std::runtime_error("알 수 없는 경로 세그먼트");
 }
 
+const nlohmann::json* stepConst(const nlohmann::json* current, const PathSegment& seg) {
+    switch (seg.kind) {
+        case PathSegment::Kind::Key: {
+            if (!current->is_object()) {
+                throw std::runtime_error("경로 오류: 객체가 아닌 노드에 키 '" + seg.key + "' 접근 시도");
+            }
+            if (!current->contains(seg.key)) {
+                throw std::runtime_error("경로를 찾을 수 없습니다: " + seg.key);
+            }
+            return &current->at(seg.key);
+        }
+        case PathSegment::Kind::Index: {
+            if (!current->is_array()) {
+                throw std::runtime_error("경로 오류: 배열이 아닌 노드에 인덱스 접근 시도");
+            }
+            if (seg.index >= current->size()) {
+                throw std::runtime_error("배열 인덱스 범위 초과: " + std::to_string(seg.index));
+            }
+            return &current->at(seg.index);
+        }
+        case PathSegment::Kind::Append: {
+            if (!current->is_array()) {
+                throw std::runtime_error("경로 오류: 배열이 아닌 노드에 요소 추가 시도");
+            }
+            static const nlohmann::json kAppendedNull = nullptr;
+            return &kAppendedNull;
+        }
+        case PathSegment::Kind::Wildcard:
+            throw std::runtime_error("와일드카드 경로는 CRUD 단일 노드 접근에 사용할 수 없습니다 (search 명령을 사용하세요)");
+    }
+    throw std::runtime_error("알 수 없는 경로 세그먼트");
+}
+
 } // namespace
 
 nlohmann::json* Crud::resolve(nlohmann::json& root, const std::vector<PathSegment>& segments, bool createMissing) {
@@ -62,8 +95,11 @@ nlohmann::json* Crud::resolve(nlohmann::json& root, const std::vector<PathSegmen
 
 nlohmann::json Crud::get(const nlohmann::json& root, const std::string& path) {
     auto segments = JsonPath::parse(path);
-    nlohmann::json copy = root;
-    return *resolve(copy, segments, false);
+    const nlohmann::json* current = &root;
+    for (const auto& seg : segments) {
+        current = stepConst(current, seg);
+    }
+    return *current;
 }
 
 void Crud::set(nlohmann::json& root, const std::string& path, nlohmann::json value) {
