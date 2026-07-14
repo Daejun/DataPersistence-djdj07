@@ -154,6 +154,59 @@ TEST(CommandProcessorTest, ValidateReportsSchemaViolation) {
     std::filesystem::remove(schemaPath);
 }
 
+TEST(CommandProcessorTest, SchemaLinkRejectsSetThatViolatesSchema) {
+    auto path = writeTempFile("json_crud_cp_schema_set.json", R"({"age":30})");
+    auto schemaPath = writeTempFile("json_crud_cp_schema_set_schema.json",
+                                     R"({"type":"object","properties":{"age":{"type":"integer"}}})");
+    CommandProcessor processor;
+    processor.execute({"load", path.string()});
+    processor.execute({"schema", schemaPath.string()});
+
+    auto result = processor.execute({"set", "age", "\"thirty\""});
+
+    EXPECT_NE(result.find("오류: 스키마 위반으로 적용이 취소되었습니다"), std::string::npos);
+    EXPECT_EQ(processor.execute({"get", "age"}), "30");
+
+    cleanupArtifacts(path);
+    std::filesystem::remove(schemaPath);
+}
+
+TEST(CommandProcessorTest, SchemaLinkAllowsForceOverride) {
+    auto path = writeTempFile("json_crud_cp_schema_force.json", R"({"age":30})");
+    auto schemaPath = writeTempFile("json_crud_cp_schema_force_schema.json",
+                                     R"({"type":"object","properties":{"age":{"type":"integer"}}})");
+    CommandProcessor processor;
+    processor.execute({"load", path.string()});
+    processor.execute({"schema", schemaPath.string()});
+
+    auto result = processor.execute({"set", "age", "\"thirty\"", "--force"});
+
+    EXPECT_EQ(result, "수정 완료: age");
+    EXPECT_EQ(processor.execute({"get", "age"}), "\"thirty\"");
+
+    cleanupArtifacts(path);
+    std::filesystem::remove(schemaPath);
+}
+
+TEST(CommandProcessorTest, SchemaCommandTogglesActiveSchema) {
+    auto path = writeTempFile("json_crud_cp_schema_toggle.json", R"({"age":30})");
+    auto schemaPath = writeTempFile("json_crud_cp_schema_toggle_schema.json",
+                                     R"({"type":"object","properties":{"age":{"type":"integer"}}})");
+    CommandProcessor processor;
+    processor.execute({"load", path.string()});
+
+    EXPECT_EQ(processor.execute({"schema"}), "연동된 스키마가 없습니다");
+
+    auto linked = processor.execute({"schema", schemaPath.string()});
+    EXPECT_NE(linked.find("스키마 연동 완료"), std::string::npos);
+
+    EXPECT_EQ(processor.execute({"schema"}), "스키마 연동을 해제했습니다");
+    EXPECT_EQ(processor.execute({"set", "age", "\"thirty\""}), "수정 완료: age");
+
+    cleanupArtifacts(path);
+    std::filesystem::remove(schemaPath);
+}
+
 TEST(CommandProcessorTest, HistoryRecordsAppliedChanges) {
     auto path = writeTempFile("json_crud_cp_history.json", R"({"name":"Alice"})");
     CommandProcessor processor;

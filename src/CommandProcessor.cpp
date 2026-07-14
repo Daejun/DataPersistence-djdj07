@@ -1,5 +1,6 @@
 #include "CommandProcessor.h"
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <fstream>
@@ -9,11 +10,12 @@
 
 #include "Crud.h"
 #include "Search.h"
-#include "SchemaValidator.h"
 
 namespace jsoncrud {
 
 namespace {
+
+constexpr const char* kForceFlag = "--force";
 
 std::string nowTimestamp() {
     auto now = std::chrono::system_clock::now();
@@ -21,6 +23,10 @@ std::string nowTimestamp() {
     std::ostringstream oss;
     oss << std::put_time(std::localtime(&t), "%Y-%m-%dT%H:%M:%S");
     return oss.str();
+}
+
+bool hasFlag(const std::vector<std::string>& args, const std::string& flag) {
+    return std::find(args.begin(), args.end(), flag) != args.end();
 }
 
 } // namespace
@@ -46,6 +52,17 @@ void CommandProcessor::applyChange(const std::string& operation, const std::stri
     }
 }
 
+void CommandProcessor::rejectIfSchemaViolated(const nlohmann::ordered_json& preview) const {
+    if (!schemaValidator_) {
+        return;
+    }
+    auto violations = schemaValidator_->validate(preview);
+    if (!violations.empty()) {
+        throw std::runtime_error("스키마 위반으로 적용이 취소되었습니다 (" + violations.front().path + ": " +
+                                  violations.front().message + ") — 강행하려면 --force를 추가하세요");
+    }
+}
+
 std::string CommandProcessor::cmdLoad(const std::vector<std::string>& args) {
     if (args.empty()) {
         throw std::invalid_argument("사용법: load <file>");
@@ -67,10 +84,17 @@ std::string CommandProcessor::cmdGet(const std::vector<std::string>& args) const
 std::string CommandProcessor::cmdSet(const std::vector<std::string>& args) {
     ensureLoaded();
     if (args.size() < 2) {
-        throw std::invalid_argument("사용법: set <path> <json_value>");
+        throw std::invalid_argument("사용법: set <path> <json_value> [--force]");
     }
     auto oldValue = Crud::get(document_.root(), args[0]);
     auto newValue = nlohmann::ordered_json::parse(args[1]);
+
+    if (!hasFlag(args, kForceFlag)) {
+        auto preview = document_.root();
+        Crud::set(preview, args[0], newValue);
+        rejectIfSchemaViolated(preview);
+    }
+
     document_.mutate([&](nlohmann::ordered_json& root) { Crud::set(root, args[0], newValue); });
     applyChange("set", args[0], oldValue, newValue);
     return "수정 완료: " + args[0];
@@ -79,9 +103,16 @@ std::string CommandProcessor::cmdSet(const std::vector<std::string>& args) {
 std::string CommandProcessor::cmdAdd(const std::vector<std::string>& args) {
     ensureLoaded();
     if (args.size() < 2) {
-        throw std::invalid_argument("사용법: add <path> <json_value>");
+        throw std::invalid_argument("사용법: add <path> <json_value> [--force]");
     }
     auto newValue = nlohmann::ordered_json::parse(args[1]);
+
+    if (!hasFlag(args, kForceFlag)) {
+        auto preview = document_.root();
+        Crud::add(preview, args[0], newValue);
+        rejectIfSchemaViolated(preview);
+    }
+
     document_.mutate([&](nlohmann::ordered_json& root) { Crud::add(root, args[0], newValue); });
     applyChange("add", args[0], nullptr, newValue);
     return "추가 완료: " + args[0];
@@ -138,6 +169,24 @@ std::string CommandProcessor::cmdValidate(const std::vector<std::string>& args) 
     return oss.str();
 }
 
+std::string CommandProcessor::cmdSchema(const std::vector<std::string>& args) {
+    ensureLoaded();
+    if (args.empty()) {
+        bool wasActive = schemaValidator_.has_value();
+        schemaValidator_.reset();
+        return wasActive ? "스키마 연동을 해제했습니다" : "연동된 스키마가 없습니다";
+    }
+
+    std::ifstream in(args[0]);
+    if (!in) {
+        throw std::runtime_error("스키마 파일을 열 수 없습니다: " + args[0]);
+    }
+    nlohmann::ordered_json schemaJson;
+    in >> schemaJson;
+    schemaValidator_.emplace(schemaJson);
+    return "스키마 연동 완료: " + args[0] + " (이후 set/add 시 자동 검증)";
+}
+
 std::string CommandProcessor::cmdHistory() const {
     ensureLoaded();
     if (!history_) {
@@ -157,11 +206,12 @@ std::string CommandProcessor::cmdHelp() const {
         "사용 가능한 명령어:\n"
         "  load <file>\n"
         "  get <path>\n"
-        "  set <path> <json_value>\n"
-        "  add <path> <json_value>\n"
+        "  set <path> <json_value> [--force]\n"
+        "  add <path> <json_value> [--force]\n"
         "  delete <path> [--force]\n"
         "  search <key>\n"
         "  validate <schema_file>\n"
+        "  schema <schema_file>   (해제: schema만 입력) — 이후 set/add 시 자동 검증\n"
         "  history\n"
         "  help\n"
         "  exit";
@@ -181,6 +231,7 @@ std::string CommandProcessor::execute(const std::vector<std::string>& args) {
         if (command == "delete") return cmdDelete(rest);
         if (command == "search") return cmdSearch(rest);
         if (command == "validate") return cmdValidate(rest);
+        if (command == "schema") return cmdSchema(rest);
         if (command == "history") return cmdHistory();
         if (command == "help") return cmdHelp();
         throw std::invalid_argument("알 수 없는 명령어입니다: " + command + " ('help' 참고)");

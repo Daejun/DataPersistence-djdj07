@@ -1,12 +1,14 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "Backup.h"
 #include "History.h"
 #include "JsonDocument.h"
+#include "SchemaValidator.h"
 
 namespace jsoncrud {
 
@@ -25,6 +27,7 @@ private:
     JsonDocument document_;
     Backup backup_{kBackupDir};
     std::unique_ptr<History> history_;
+    std::optional<SchemaValidator> schemaValidator_;
 
     std::string cmdLoad(const std::vector<std::string>& args);
     std::string cmdGet(const std::vector<std::string>& args) const;
@@ -33,8 +36,11 @@ private:
     std::string cmdDelete(const std::vector<std::string>& args);
     std::string cmdSearch(const std::vector<std::string>& args) const;
     std::string cmdValidate(const std::vector<std::string>& args) const;
+    std::string cmdSchema(const std::vector<std::string>& args);
     std::string cmdHistory() const;
     std::string cmdHelp() const;
+
+    void rejectIfSchemaViolated(const nlohmann::ordered_json& preview) const;
 
     void ensureLoaded() const;
     void save();

@@ -13,16 +13,6 @@ bool hasForceFlag(const std::vector<std::string>& args) {
     return std::find(args.begin(), args.end(), kForceFlag) != args.end();
 }
 
-std::vector<std::string> withoutForceFlag(const std::vector<std::string>& args) {
-    std::vector<std::string> result;
-    for (const auto& arg : args) {
-        if (arg != kForceFlag) {
-            result.push_back(arg);
-        }
-    }
-    return result;
-}
-
 bool confirmDelete(const std::string& path) {
     std::cout << "'" << path << "' 경로를 삭제할까요? 계속하려면 y를 입력하세요: ";
     std::string answer;
@@ -42,7 +32,9 @@ void CommandDispatcher::execute(const std::vector<std::string>& args) {
         }
     }
 
-    std::cout << processor_.execute(withoutForceFlag(args)) << "\n";
+    // --force는 여기서 소비하지 않고 그대로 전달한다. delete는 그 값을 읽지 않으므로
+    // 무해하고, set/add는 CommandProcessor가 스키마 강행 여부 판단에 사용한다.
+    std::cout << processor_.execute(args) << "\n";
 }
 
 } // namespace jsoncrud

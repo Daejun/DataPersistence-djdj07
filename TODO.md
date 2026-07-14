@@ -15,7 +15,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 - [x] **원본 포맷 보존(키 순서만)**: `nlohmann::json`(내부적으로 키를 알파벳순 정렬)을 `nlohmann::ordered_json`(삽입 순서 유지)으로 전면 교체했다. `JsonDocument`/`Crud`/`Search`/`SchemaValidator`/`History`/`CommandProcessor`와 관련 테스트 전부를 이 타입으로 바꿨다. `HistoryEntry`는 `NLOHMANN_DEFINE_TYPE_INTRUSIVE`가 내부적으로 `nlohmann::json`을 하드코딩하고 있어 `ordered_json`과 호환되지 않는 것을 발견해, 수동 `to_json`/`from_json` 프렌드 함수로 대체했다. **범위 밖으로 남긴 것**: JSON은 주석을 지원하지 않고 DOM 파서는 원본 공백/들여쓰기를 기억하지 않으므로, 완전한 바이트 단위 포맷 보존(주석, 커스텀 들여쓰기)은 이번에 다루지 않았다 — 필요하다면 원본 텍스트를 별도로 보관하고 diff 패치를 적용하는 식의 훨씬 큰 작업이 된다.
 - [ ] **백업/이력 보관 정책**: 백업 최대 개수, 보관 기간 등의 정책 미구현(F-24). 현재는 무한정 누적됨.
 - [ ] **롤백 명령**: 이력 조회(`history`)는 되지만 특정 시점으로 되돌리는 `rollback` 명령이 없음(F-23).
-- [ ] **자동 스키마 검사 연동**: `set`/`add` 시 스키마가 지정되어 있으면 자동 검증 후 위반 시 확인을 받는 흐름 없음(F-19). 현재 `validate`는 별도 수동 명령으로만 존재.
+- [x] ~~자동 스키마 검사 연동~~ → `schema <file>` 명령으로 활성 스키마를 지정하면(`schema`만 입력 시 해제) 이후 `set`/`add`가 적용 전 미리보기 사본에 대해 자동으로 `SchemaValidator::validate`를 실행하고, 위반 시 예외로 적용을 취소한다(PRD가 말한 "확인"은 `CommandProcessor`가 대화형 I/O를 갖지 않는 현재 구조상 인터랙티브 확인 대신 기본 거부 + `--force` 강행으로 구현). 이 과정에서 `Repl::tokenize`가 여전히 "명령어, 인자1, 나머지 줄"의 3토큰 파서라 `set age 99 --force`가 인자2 하나로 뭉쳐 JSON 파싱에 실패하는 걸 발견해, 공백 분리 + 따옴표/중괄호/대괄호 인지 토크나이저로 교체했다(아래 "보류" 항목도 함께 해소)(F-19).
 
 ## 품질 / 인프라
 
@@ -57,6 +57,6 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 - [x] **Replace Flat Validation with Recursive Structure — SchemaValidator**: 공개 API(`validate(data)`)는 그대로 두고, 내부에 `validateNode(schema, data, path, errors)` 재귀 헬퍼를 추가했다. `properties`를 순회하다 자식 필드가 있으면 그 하위 스키마/데이터/경로로 재귀 호출해 `type`/`required`/`properties`를 임의 깊이까지 검사한다. 기존 4개 테스트는 문자 그대로 통과하고, 중첩 `object` 검증(`$.address.city` 같은 경로)과 중첩 타입 불일치(`$.address`)를 확인하는 테스트 2개를 추가했다(`tests/test_schema_validator.cpp`). 배열 아이템 스키마·패턴/범위 검사는 여전히 "기능 미구현"(F-17) 섹션에 남아 있지만, 이제 구조상 재귀 케이스가 이미 있으므로 증분 추가가 가능하다.
 - [x] **Introduce Seam — Backup의 시계 의존성 주입 + 충돌 해결**: `Backup` 생성자가 `Clock`(`std::function<system_clock::time_point()>`)을 받도록 바꿔(기본값은 `system_clock::now`) 테스트에서 고정된 시각을 주입할 수 있게 했다. 추가로 인스턴스별 시퀀스 카운터를 파일명에 붙여 같은 밀리초에 여러 번 백업해도 파일명이 겹치지 않도록 했다(`{stem}_{ms}_{seq}{ext}`로 파일명 형식이 바뀜 — 디스크에 남는 백업 파일명 포맷이 달라지는 의도된 변경이며, 이 이름을 파싱하는 다른 코드는 없음을 확인함). 실제 파일시스템 호출(`std::filesystem::create_directories`/`copy_file`)은 추상화하지 않았다 — 임시 디렉터리로 충분히 테스트 가능해 별도 인터페이스 도입은 과도하다고 판단(`tests/test_backup.cpp` 2개 케이스로 검증).
 
-### 보류 (지금 손대지 않는 이유를 남겨둠 — YAGNI)
+### 해소된 YAGNI 항목
 
-- [ ] **Repl::tokenize의 3토큰 전용 파서**: 지금 명령들은 모두 인자 2개 이하만 쓰므로 당장 문제를 일으키지 않는다. 인자 3개 이상을 받는 명령이 실제로 추가되기 전에 범용 토크나이저로 미리 바꾸는 것은 과도한 일반화(YAGNI 위반) 소지가 있다. "기능 미구현" 섹션의 검색 비교 연산자(F-13)처럼 다중 인자 명령이 실제로 필요해지는 시점에 함께 재설계한다.
+- [x] ~~Repl::tokenize의 3토큰 전용 파서~~ → F-19(자동 스키마 검사의 `--force`)에서 실제로 3개 이상의 인자가 필요해지자 곧바로 문제가 됐다(`set age 99 --force`가 인자2 하나로 뭉쳐 파싱 실패). 예고했던 대로 이 시점에 공백 분리 + `"..."`/`{...}`/`[...]` 괄호 인지 토크나이저로 교체했다(`Repl.cpp`). 내부에 공백이 있는 JSON 값(`{"name": "Bob Smith"}`)은 여전히 괄호 안이라 한 토큰으로 유지되고, 그 외에는 공백 기준으로 몇 개든 인자를 나눌 수 있다.

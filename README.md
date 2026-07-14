@@ -25,6 +25,10 @@ REPL 모드:
 > delete users[1] --force
 > search name
 > validate examples/schema.json
+> schema examples/schema.json
+> set users[0].age "not-a-number"
+> set users[0].age 31 --force
+> schema
 > history
 > exit
 ```
@@ -66,7 +70,7 @@ examples/              샘플 JSON 및 스키마
 
 이 구조는 PRD의 뼈대를 코드로 옮긴 초기 스캐폴드다. 아래는 PRD 대비 단순화되었거나 아직 구현되지 않은 부분이다.
 
-- 검색은 키 이름 완전 일치만 지원(PRD F-13의 비교 연산자 `==`, `>`, `contains` 등 미구현)
+- 검색은 아직 키 이름 완전 일치만 지원(PRD F-13의 비교 연산자 `==`, `>`, `contains` 등은 다음 작업)
 - 키 삽입 순서는 `nlohmann::ordered_json` 사용으로 보존되지만(F-3 일부), 원본의 들여쓰기 스타일이나 주석까지 보존하지는 않는다(JSON 자체가 주석을 지원하지 않고, DOM 기반 파서라 원본 공백을 기억하지 않음 — 완전한 바이트 단위 보존은 범위 밖)
 - 백업/이력 보관 정책(최대 개수, 만료 기간) 및 롤백 명령 미구현
 
