@@ -20,7 +20,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 ## 품질 / 인프라
 
 - [ ] `get`이 내부적으로 `nlohmann::json` 전체를 복사(`Crud::get`)해서 조회함 — 대용량 파일에서 비효율적. const 버전의 `resolve`를 만들어 복사 없이 조회하도록 개선.
-- [x] ~~CRUD/Search/History/Backup 각각에 대한 단위 테스트 없음~~ → `Crud`/`Search`/`SchemaValidator`는 특성화 테스트 추가 완료(`tests/test_crud.cpp`, `tests/test_search.cpp`, `tests/test_schema_validator.cpp`). `History`/`Backup`은 여전히 테스트 없음(파일시스템·시계 의존이라 3단계의 "Backup 의존성 주입" 이후 테스트하기 쉬워짐).
+- [x] ~~CRUD/Search/History/Backup 각각에 대한 단위 테스트 없음~~ → `Crud`/`Search`/`SchemaValidator`/`Backup`은 테스트 추가 완료(`tests/test_crud.cpp`, `tests/test_search.cpp`, `tests/test_schema_validator.cpp`, `tests/test_backup.cpp`). `History`만 아직 테스트 없음(파일 I/O 의존 — `Backup`처럼 시계/디렉터리를 주입하거나 임시 디렉터리로 직접 테스트 가능).
 - [ ] 대용량 파일(NF-1)에 대한 성능 측정/스트리밍 파싱 검토 없음.
 - [ ] **`CommandProcessor`는 이제 테스트 가능하지만 아직 테스트가 없음**: 2단계에서 `cmd*`가 `std::string`을 반환하도록 분리되어 `std::cout` 없이도 `execute(args)`의 반환값만으로 단위 테스트할 수 있게 됐다. `load`/`get`/`set`/`add`/`delete`/`search`/`validate`/`history`/오류 케이스(사용법, 알 수 없는 명령어, 스키마 파일 없음)에 대한 테스트를 `tests/test_command_processor.cpp`로 추가할 것.
 
@@ -54,8 +54,8 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 
 여기부터는 단순 추출이 아니라 구조 자체를 바꾸는 리팩토링이라, 0~2단계의 테스트/이음매가 갖춰진 뒤에 진행한다.
 
-- [ ] **Replace Flat Validation with Recursive Structure — SchemaValidator**: `validate(schema, data)`를 `validate(schema, data, path)`로 바꿔 `properties` 내부의 `type: "object"`/`"array"`를 재귀적으로 내려가게 재설계한다. "스키마 검증 심화"(F-17) 기능을 얹기 전에 구조부터 재귀 형태로 바꿔야, 기능 추가가 증분이 아니라 전면 재작성이 되는 것을 피할 수 있다.
-- [ ] **Introduce Seam — Backup의 시계/파일시스템 의존성 주입**: `system_clock::now()`와 `std::filesystem` 직접 호출을 인터페이스 뒤로 옮겨 테스트에서 가짜 시계·가짜 디렉터리를 주입할 수 있게 한다. 동시에 같은 밀리초 충돌 문제(파일명에 카운터 추가 등)도 함께 해결한다.
+- [x] **Replace Flat Validation with Recursive Structure — SchemaValidator**: 공개 API(`validate(data)`)는 그대로 두고, 내부에 `validateNode(schema, data, path, errors)` 재귀 헬퍼를 추가했다. `properties`를 순회하다 자식 필드가 있으면 그 하위 스키마/데이터/경로로 재귀 호출해 `type`/`required`/`properties`를 임의 깊이까지 검사한다. 기존 4개 테스트는 문자 그대로 통과하고, 중첩 `object` 검증(`$.address.city` 같은 경로)과 중첩 타입 불일치(`$.address`)를 확인하는 테스트 2개를 추가했다(`tests/test_schema_validator.cpp`). 배열 아이템 스키마·패턴/범위 검사는 여전히 "기능 미구현"(F-17) 섹션에 남아 있지만, 이제 구조상 재귀 케이스가 이미 있으므로 증분 추가가 가능하다.
+- [x] **Introduce Seam — Backup의 시계 의존성 주입 + 충돌 해결**: `Backup` 생성자가 `Clock`(`std::function<system_clock::time_point()>`)을 받도록 바꿔(기본값은 `system_clock::now`) 테스트에서 고정된 시각을 주입할 수 있게 했다. 추가로 인스턴스별 시퀀스 카운터를 파일명에 붙여 같은 밀리초에 여러 번 백업해도 파일명이 겹치지 않도록 했다(`{stem}_{ms}_{seq}{ext}`로 파일명 형식이 바뀜 — 디스크에 남는 백업 파일명 포맷이 달라지는 의도된 변경이며, 이 이름을 파싱하는 다른 코드는 없음을 확인함). 실제 파일시스템 호출(`std::filesystem::create_directories`/`copy_file`)은 추상화하지 않았다 — 임시 디렉터리로 충분히 테스트 가능해 별도 인터페이스 도입은 과도하다고 판단(`tests/test_backup.cpp` 2개 케이스로 검증).
 
 ### 보류 (지금 손대지 않는 이유를 남겨둠 — YAGNI)
 
