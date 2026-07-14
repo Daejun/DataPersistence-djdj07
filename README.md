@@ -13,33 +13,12 @@ CMake의 `FetchContent`가 빌드 시 [nlohmann/json](https://github.com/nlohman
 
 ## 실행
 
-REPL 모드:
-
 ```
-./build/src/json_crud
-> load examples/sample.json
-> get users[0].name
-> set users[0].name "Alicia"
-> delete users[1]
-'users[1]' 경로를 삭제할까요? 계속하려면 y를 입력하세요: y
-> delete users[1] --force
-> search name
-> validate examples/schema.json
-> schema examples/schema.json
-> set users[0].age "not-a-number"
-> set users[0].age 31 --force
-> schema
-> history
-> exit
+./build/src/json_crud                                   # REPL 모드
+./build/src/json_crud examples/sample.json get users[0].name   # 단일 명령 모드
 ```
 
-단일 명령 모드(`<file> <command> [args...]` — 매 실행마다 새 프로세스이므로 파일 로드와 명령 실행을 함께 전달해야 한다):
-
-```
-./build/src/json_crud examples/sample.json get users[0].name
-./build/src/json_crud examples/sample.json set users[0].name '"Alicia"'
-./build/src/json_crud help
-```
+전체 명령어와 사용 예시, 경로 문법, 오류 메시지 설명은 **[docs/USAGE.md](docs/USAGE.md)** 참고.
 
 ## 테스트
 
@@ -64,7 +43,10 @@ src/
   main.cpp              REPL / 단일 명령 모드 진입점
 tests/                 GoogleTest 기반 단위 테스트
 examples/              샘플 JSON 및 스키마
+docs/                  사용/개발 가이드
 ```
+
+새 명령을 추가하거나 코드를 수정하려면 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** 참고.
 
 ## 남은 작업
 
