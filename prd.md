@@ -97,19 +97,16 @@ jsoncrud history --file data.json
 jsoncrud rollback --to <history_id>
 ```
 
-## 6. 기술 스택 (초안)
+## 6. 기술 스택
 
-- 언어: C++ (C++17 이상)
-- JSON 파싱: 서드파티 라이브러리 검토(예: nlohmann/json) 또는 자체 파서 구현 여부 결정 필요
-- 빌드 시스템: CMake
-- 테스트: 단위 테스트 프레임워크(예: GoogleTest/Catch2) 검토
+- 언어: C++17, CMake
+- JSON 파싱: [nlohmann/json](https://github.com/nlohmann/json)의 `ordered_json`(키 삽입 순서 보존)
+- 테스트: [GoogleTest](https://github.com/google/googletest)
+- 둘 다 CMake `FetchContent`로 빌드 시 자동 획득
 
-## 7. 열린 이슈 (추가 논의 필요)
+## 7. 열린 이슈
 
-- JSON 파서를 서드파티 라이브러리에 의존할지, 직접 구현할지 결정 필요
-- 스키마 검증 포맷을 표준 JSON Schema로 할지 자체 간소화 포맷으로 할지 결정 필요
-- 변경 이력 저장 방식(파일 기반 로그 vs 경량 DB) 결정 필요
-- 대용량 파일 처리 시 스트리밍 파싱 필요 여부 검토
+- 대용량 파일 처리 시 스트리밍 파싱 필요 여부 검토 — 미결. 나머지 항목(파서 선택, 스키마 포맷, 이력 저장 방식)은 결정되어 구현 완료됨. 상세 진행 상황은 [TODO.md](TODO.md) 참고.
 
 ## 8. 성공 기준
 
