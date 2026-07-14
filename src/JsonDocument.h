@@ -12,14 +12,14 @@ public:
     void load(const std::filesystem::path& file);
     void save(const std::filesystem::path& file) const;
 
-    const nlohmann::json& root() const { return root_; }
-    void mutate(const std::function<void(nlohmann::json&)>& fn) { fn(root_); }
+    const nlohmann::ordered_json& root() const { return root_; }
+    void mutate(const std::function<void(nlohmann::ordered_json&)>& fn) { fn(root_); }
 
     bool hasFile() const { return !currentFile_.empty(); }
     const std::filesystem::path& currentFile() const { return currentFile_; }
 
 private:
-    nlohmann::json root_;
+    nlohmann::ordered_json root_;
     std::filesystem::path currentFile_;
 };
 

@@ -6,7 +6,7 @@ namespace {
 
 constexpr const char* kRootPath = "$";
 
-bool typeMatches(const nlohmann::json& value, const std::string& type) {
+bool typeMatches(const nlohmann::ordered_json& value, const std::string& type) {
     if (type == "object") return value.is_object();
     if (type == "array") return value.is_array();
     if (type == "string") return value.is_string();
@@ -17,7 +17,7 @@ bool typeMatches(const nlohmann::json& value, const std::string& type) {
     return true;
 }
 
-void validateNode(const nlohmann::json& schema, const nlohmann::json& data, const std::string& path,
+void validateNode(const nlohmann::ordered_json& schema, const nlohmann::ordered_json& data, const std::string& path,
                    std::vector<ValidationError>& errors) {
     if (schema.contains("type") && !typeMatches(data, schema.at("type").get<std::string>())) {
         errors.push_back({path, "타입이 스키마와 일치하지 않습니다: " + schema.at("type").get<std::string>()});
@@ -45,9 +45,9 @@ void validateNode(const nlohmann::json& schema, const nlohmann::json& data, cons
 
 } // namespace
 
-SchemaValidator::SchemaValidator(nlohmann::json schema) : schema_(std::move(schema)) {}
+SchemaValidator::SchemaValidator(nlohmann::ordered_json schema) : schema_(std::move(schema)) {}
 
-std::vector<ValidationError> SchemaValidator::validate(const nlohmann::json& data) const {
+std::vector<ValidationError> SchemaValidator::validate(const nlohmann::ordered_json& data) const {
     std::vector<ValidationError> errors;
     validateNode(schema_, data, kRootPath, errors);
     return errors;

@@ -76,7 +76,7 @@ TEST(CommandProcessorTest, SetUpdatesValueAndPersistsToDisk) {
 
     EXPECT_EQ(result, "수정 완료: name");
 
-    nlohmann::json saved;
+    nlohmann::ordered_json saved;
     {
         std::ifstream in(path);
         in >> saved;

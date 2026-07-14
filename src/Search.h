@@ -9,12 +9,12 @@ namespace jsoncrud {
 
 struct SearchMatch {
     std::string path;
-    nlohmann::json value;
+    nlohmann::ordered_json value;
 };
 
 class Search {
 public:
-    static std::vector<SearchMatch> findByKey(const nlohmann::json& root, const std::string& key);
+    static std::vector<SearchMatch> findByKey(const nlohmann::ordered_json& root, const std::string& key);
 };
 
 } // namespace jsoncrud

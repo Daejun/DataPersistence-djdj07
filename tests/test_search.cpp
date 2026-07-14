@@ -11,9 +11,9 @@
 using namespace jsoncrud;
 
 TEST(SearchTest, FindByKeyFindsAllOccurrencesInNestedObjectsAndArrays) {
-    nlohmann::json root = {
+    nlohmann::ordered_json root = {
         {"name", "root"},
-        {"users", nlohmann::json::array({
+        {"users", nlohmann::ordered_json::array({
             {{"name", "Alice"}, {"age", 30}},
             {{"name", "Bob"}, {"age", 25}}
         })}
@@ -34,7 +34,7 @@ TEST(SearchTest, FindByKeyFindsAllOccurrencesInNestedObjectsAndArrays) {
 }
 
 TEST(SearchTest, FindByKeyReturnsEmptyVectorWhenNoKeyMatches) {
-    nlohmann::json root = {{"name", "root"}, {"value", 1}};
+    nlohmann::ordered_json root = {{"name", "root"}, {"value", 1}};
 
     auto matches = Search::findByKey(root, "missing");
 

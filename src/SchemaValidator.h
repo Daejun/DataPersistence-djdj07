@@ -14,12 +14,12 @@ struct ValidationError {
 
 class SchemaValidator {
 public:
-    explicit SchemaValidator(nlohmann::json schema);
+    explicit SchemaValidator(nlohmann::ordered_json schema);
 
-    std::vector<ValidationError> validate(const nlohmann::json& data) const;
+    std::vector<ValidationError> validate(const nlohmann::ordered_json& data) const;
 
 private:
-    nlohmann::json schema_;
+    nlohmann::ordered_json schema_;
 };
 
 } // namespace jsoncrud

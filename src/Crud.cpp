@@ -6,18 +6,18 @@ namespace jsoncrud {
 
 namespace {
 
-void ensureContainer(nlohmann::json* node, bool wantArray, bool createMissing, const std::string& errorMessage) {
+void ensureContainer(nlohmann::ordered_json* node, bool wantArray, bool createMissing, const std::string& errorMessage) {
     bool isDesiredKind = wantArray ? node->is_array() : node->is_object();
     if (!isDesiredKind) {
         if (createMissing && node->is_null()) {
-            *node = wantArray ? nlohmann::json::array() : nlohmann::json::object();
+            *node = wantArray ? nlohmann::ordered_json::array() : nlohmann::ordered_json::object();
         } else {
             throw std::runtime_error(errorMessage);
         }
     }
 }
 
-nlohmann::json* step(nlohmann::json* current, const PathSegment& seg, bool createMissing) {
+nlohmann::ordered_json* step(nlohmann::ordered_json* current, const PathSegment& seg, bool createMissing) {
     switch (seg.kind) {
         case PathSegment::Kind::Key: {
             ensureContainer(current, false, createMissing,
@@ -50,7 +50,7 @@ nlohmann::json* step(nlohmann::json* current, const PathSegment& seg, bool creat
     throw std::runtime_error("알 수 없는 경로 세그먼트");
 }
 
-const nlohmann::json* stepConst(const nlohmann::json* current, const PathSegment& seg) {
+const nlohmann::ordered_json* stepConst(const nlohmann::ordered_json* current, const PathSegment& seg) {
     switch (seg.kind) {
         case PathSegment::Kind::Key: {
             if (!current->is_object()) {
@@ -74,7 +74,7 @@ const nlohmann::json* stepConst(const nlohmann::json* current, const PathSegment
             if (!current->is_array()) {
                 throw std::runtime_error("경로 오류: 배열이 아닌 노드에 요소 추가 시도");
             }
-            static const nlohmann::json kAppendedNull = nullptr;
+            static const nlohmann::ordered_json kAppendedNull = nullptr;
             return &kAppendedNull;
         }
         case PathSegment::Kind::Wildcard:
@@ -85,36 +85,36 @@ const nlohmann::json* stepConst(const nlohmann::json* current, const PathSegment
 
 } // namespace
 
-nlohmann::json* Crud::resolve(nlohmann::json& root, const std::vector<PathSegment>& segments, bool createMissing) {
-    nlohmann::json* current = &root;
+nlohmann::ordered_json* Crud::resolve(nlohmann::ordered_json& root, const std::vector<PathSegment>& segments, bool createMissing) {
+    nlohmann::ordered_json* current = &root;
     for (const auto& seg : segments) {
         current = step(current, seg, createMissing);
     }
     return current;
 }
 
-nlohmann::json Crud::get(const nlohmann::json& root, const std::string& path) {
+nlohmann::ordered_json Crud::get(const nlohmann::ordered_json& root, const std::string& path) {
     auto segments = JsonPath::parse(path);
-    const nlohmann::json* current = &root;
+    const nlohmann::ordered_json* current = &root;
     for (const auto& seg : segments) {
         current = stepConst(current, seg);
     }
     return *current;
 }
 
-void Crud::set(nlohmann::json& root, const std::string& path, nlohmann::json value) {
+void Crud::set(nlohmann::ordered_json& root, const std::string& path, nlohmann::ordered_json value) {
     auto segments = JsonPath::parse(path);
-    nlohmann::json* node = resolve(root, segments, false);
+    nlohmann::ordered_json* node = resolve(root, segments, false);
     *node = std::move(value);
 }
 
-void Crud::add(nlohmann::json& root, const std::string& path, nlohmann::json value) {
+void Crud::add(nlohmann::ordered_json& root, const std::string& path, nlohmann::ordered_json value) {
     auto segments = JsonPath::parse(path);
-    nlohmann::json* node = resolve(root, segments, true);
+    nlohmann::ordered_json* node = resolve(root, segments, true);
     *node = std::move(value);
 }
 
-void Crud::remove(nlohmann::json& root, const std::string& path) {
+void Crud::remove(nlohmann::ordered_json& root, const std::string& path) {
     auto segments = JsonPath::parse(path);
     if (segments.empty()) {
         throw std::runtime_error("루트는 삭제할 수 없습니다");
@@ -122,7 +122,7 @@ void Crud::remove(nlohmann::json& root, const std::string& path) {
 
     PathSegment last = segments.back();
     segments.pop_back();
-    nlohmann::json* parent = segments.empty() ? &root : resolve(root, segments, false);
+    nlohmann::ordered_json* parent = segments.empty() ? &root : resolve(root, segments, false);
 
     if (last.kind == PathSegment::Kind::Key) {
         parent->erase(last.key);

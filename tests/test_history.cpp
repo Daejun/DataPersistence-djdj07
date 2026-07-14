@@ -31,7 +31,7 @@ TEST(HistoryTest, RecordThenLoadRoundTripsASingleEntry) {
     History history(path);
 
     history.record({"2026-07-14T00:00:00", "set", "users[0].name",
-                     nlohmann::json("Alice"), nlohmann::json("Alicia")});
+                     nlohmann::ordered_json("Alice"), nlohmann::ordered_json("Alicia")});
 
     auto entries = history.load();
 
@@ -39,8 +39,8 @@ TEST(HistoryTest, RecordThenLoadRoundTripsASingleEntry) {
     EXPECT_EQ(entries[0].timestamp, "2026-07-14T00:00:00");
     EXPECT_EQ(entries[0].operation, "set");
     EXPECT_EQ(entries[0].path, "users[0].name");
-    EXPECT_EQ(entries[0].oldValue, nlohmann::json("Alice"));
-    EXPECT_EQ(entries[0].newValue, nlohmann::json("Alicia"));
+    EXPECT_EQ(entries[0].oldValue, nlohmann::ordered_json("Alice"));
+    EXPECT_EQ(entries[0].newValue, nlohmann::ordered_json("Alicia"));
 
     std::filesystem::remove(path);
 }
@@ -49,9 +49,9 @@ TEST(HistoryTest, RecordAppendsMultipleEntriesInOrder) {
     auto path = makeTempLogPath("json_crud_history_test_multi.jsonl");
     History history(path);
 
-    history.record({"2026-07-14T00:00:00", "set", "a", nlohmann::json(1), nlohmann::json(2)});
-    history.record({"2026-07-14T00:00:01", "add", "b[]", nullptr, nlohmann::json(3)});
-    history.record({"2026-07-14T00:00:02", "delete", "c", nlohmann::json(4), nullptr});
+    history.record({"2026-07-14T00:00:00", "set", "a", nlohmann::ordered_json(1), nlohmann::ordered_json(2)});
+    history.record({"2026-07-14T00:00:01", "add", "b[]", nullptr, nlohmann::ordered_json(3)});
+    history.record({"2026-07-14T00:00:02", "delete", "c", nlohmann::ordered_json(4), nullptr});
 
     auto entries = history.load();
 
@@ -67,7 +67,7 @@ TEST(HistoryTest, RecordPreservesNullOldOrNewValue) {
     auto path = makeTempLogPath("json_crud_history_test_null.jsonl");
     History history(path);
 
-    history.record({"2026-07-14T00:00:00", "add", "users[]", nullptr, nlohmann::json{{"id", 1}}});
+    history.record({"2026-07-14T00:00:00", "add", "users[]", nullptr, nlohmann::ordered_json{{"id", 1}}});
 
     auto entries = history.load();
 

@@ -4,7 +4,7 @@ namespace jsoncrud {
 
 namespace {
 
-void walk(const nlohmann::json& node, const std::string& currentPath, const std::string& key, std::vector<SearchMatch>& out) {
+void walk(const nlohmann::ordered_json& node, const std::string& currentPath, const std::string& key, std::vector<SearchMatch>& out) {
     if (node.is_object()) {
         for (auto it = node.begin(); it != node.end(); ++it) {
             std::string childPath = currentPath.empty() ? it.key() : currentPath + "." + it.key();
@@ -23,7 +23,7 @@ void walk(const nlohmann::json& node, const std::string& currentPath, const std:
 
 } // namespace
 
-std::vector<SearchMatch> Search::findByKey(const nlohmann::json& root, const std::string& key) {
+std::vector<SearchMatch> Search::findByKey(const nlohmann::ordered_json& root, const std::string& key) {
     std::vector<SearchMatch> out;
     walk(root, "", key, out);
     return out;

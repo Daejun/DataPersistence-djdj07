@@ -39,7 +39,7 @@ void CommandProcessor::save() {
 }
 
 void CommandProcessor::applyChange(const std::string& operation, const std::string& path,
-                                    const nlohmann::json& oldValue, const nlohmann::json& newValue) {
+                                    const nlohmann::ordered_json& oldValue, const nlohmann::ordered_json& newValue) {
     save();
     if (history_) {
         history_->record({nowTimestamp(), operation, path, oldValue, newValue});
@@ -70,8 +70,8 @@ std::string CommandProcessor::cmdSet(const std::vector<std::string>& args) {
         throw std::invalid_argument("사용법: set <path> <json_value>");
     }
     auto oldValue = Crud::get(document_.root(), args[0]);
-    auto newValue = nlohmann::json::parse(args[1]);
-    document_.mutate([&](nlohmann::json& root) { Crud::set(root, args[0], newValue); });
+    auto newValue = nlohmann::ordered_json::parse(args[1]);
+    document_.mutate([&](nlohmann::ordered_json& root) { Crud::set(root, args[0], newValue); });
     applyChange("set", args[0], oldValue, newValue);
     return "수정 완료: " + args[0];
 }
@@ -81,8 +81,8 @@ std::string CommandProcessor::cmdAdd(const std::vector<std::string>& args) {
     if (args.size() < 2) {
         throw std::invalid_argument("사용법: add <path> <json_value>");
     }
-    auto newValue = nlohmann::json::parse(args[1]);
-    document_.mutate([&](nlohmann::json& root) { Crud::add(root, args[0], newValue); });
+    auto newValue = nlohmann::ordered_json::parse(args[1]);
+    document_.mutate([&](nlohmann::ordered_json& root) { Crud::add(root, args[0], newValue); });
     applyChange("add", args[0], nullptr, newValue);
     return "추가 완료: " + args[0];
 }
@@ -93,7 +93,7 @@ std::string CommandProcessor::cmdDelete(const std::vector<std::string>& args) {
         throw std::invalid_argument("사용법: delete <path>");
     }
     auto oldValue = Crud::get(document_.root(), args[0]);
-    document_.mutate([&](nlohmann::json& root) { Crud::remove(root, args[0]); });
+    document_.mutate([&](nlohmann::ordered_json& root) { Crud::remove(root, args[0]); });
     applyChange("delete", args[0], oldValue, nullptr);
     return "삭제 완료: " + args[0];
 }
@@ -121,7 +121,7 @@ std::string CommandProcessor::cmdValidate(const std::vector<std::string>& args) 
     if (!in) {
         throw std::runtime_error("스키마 파일을 열 수 없습니다: " + args[0]);
     }
-    nlohmann::json schemaJson;
+    nlohmann::ordered_json schemaJson;
     in >> schemaJson;
 
     SchemaValidator validator(schemaJson);

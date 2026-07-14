@@ -39,7 +39,7 @@ private:
     void ensureLoaded() const;
     void save();
     void applyChange(const std::string& operation, const std::string& path,
-                      const nlohmann::json& oldValue, const nlohmann::json& newValue);
+                      const nlohmann::ordered_json& oldValue, const nlohmann::ordered_json& newValue);
 };
 
 } // namespace jsoncrud

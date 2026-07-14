@@ -18,10 +18,10 @@ void JsonDocument::load(const std::filesystem::path& file) {
         throw std::runtime_error("파일을 열 수 없습니다: " + file.string());
     }
 
-    nlohmann::json parsed;
+    nlohmann::ordered_json parsed;
     try {
         in >> parsed;
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::ordered_json::parse_error& e) {
         throw std::runtime_error(std::string("JSON 파싱 오류: ") + e.what());
     }
 

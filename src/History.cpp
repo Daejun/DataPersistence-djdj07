@@ -7,7 +7,7 @@ namespace jsoncrud {
 History::History(std::filesystem::path logFile) : logFile_(std::move(logFile)) {}
 
 void History::record(const HistoryEntry& entry) {
-    nlohmann::json j = entry;
+    nlohmann::ordered_json j = entry;
 
     std::ofstream out(logFile_, std::ios::app);
     out << j.dump() << "\n";
@@ -23,7 +23,7 @@ std::vector<HistoryEntry> History::load() const {
     std::string line;
     while (std::getline(in, line)) {
         if (line.empty()) continue;
-        nlohmann::json j = nlohmann::json::parse(line);
+        nlohmann::ordered_json j = nlohmann::ordered_json::parse(line);
         entries.push_back(j.get<HistoryEntry>());
     }
     return entries;
