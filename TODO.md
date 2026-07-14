@@ -1,0 +1,61 @@
+# TODO
+
+PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순화된 부분을 정리한 목록. README의 "현재 범위 및 남은 작업"과 빌드 검증 중 발견한 이슈를 통합했다.
+
+## 버그 / 설계 결함
+
+- [ ] **단일 명령 모드가 상태를 유지하지 못함**: `json_crud load a.json` 후 별도 프로세스로 `json_crud get x`를 실행하면 `document_`가 초기화되어 "먼저 load하세요" 오류가 난다. `CommandDispatcher`가 매 실행마다 새로 생성되기 때문. 각 명령이 파일 경로를 직접 받아 매번 로드하도록 바꾸거나, 단일 명령 모드 자체를 재검토해야 한다(PRD F-25).
+- [ ] **삭제 시 확인 프롬프트 없음**: `delete` 명령이 즉시 실행됨. PRD F-10은 확인 프롬프트(및 강제 옵션)를 요구한다.
+
+## 기능 미구현 (PRD 대비)
+
+- [ ] **검색 조건 연산자**: 현재 `search <key>`는 키 이름 완전 일치만 지원. `==`, `!=`, `>`, `<`, `contains` 등 비교 연산자 기반 필터링 미구현(F-13).
+- [ ] **검색 결과 연계 일괄 작업**: 필터링된 결과에 대해 일괄 삭제/수정하는 기능 없음(F-15).
+- [ ] **스키마 검증 심화**: 현재 루트 레벨 `type`/`required`/`properties.type`만 검사. 중첩 객체 재귀 검증, 배열 아이템 스키마, 패턴/범위(min/max, regex) 검사 미구현(F-17).
+- [ ] **원본 포맷 보존**: `nlohmann::json` 기본 직렬화(`dump(2)`)에 의존해 키 순서·주석·원본 들여쓰기 스타일이 보존되지 않을 수 있음(F-3).
+- [ ] **백업/이력 보관 정책**: 백업 최대 개수, 보관 기간 등의 정책 미구현(F-24). 현재는 무한정 누적됨.
+- [ ] **롤백 명령**: 이력 조회(`history`)는 되지만 특정 시점으로 되돌리는 `rollback` 명령이 없음(F-23).
+- [ ] **자동 스키마 검사 연동**: `set`/`add` 시 스키마가 지정되어 있으면 자동 검증 후 위반 시 확인을 받는 흐름 없음(F-19). 현재 `validate`는 별도 수동 명령으로만 존재.
+
+## 품질 / 인프라
+
+- [ ] `get`이 내부적으로 `nlohmann::json` 전체를 복사(`Crud::get`)해서 조회함 — 대용량 파일에서 비효율적. const 버전의 `resolve`를 만들어 복사 없이 조회하도록 개선.
+- [x] ~~CRUD/Search/History/Backup 각각에 대한 단위 테스트 없음~~ → `Crud`/`Search`/`SchemaValidator`는 특성화 테스트 추가 완료(`tests/test_crud.cpp`, `tests/test_search.cpp`, `tests/test_schema_validator.cpp`). `History`/`Backup`은 여전히 테스트 없음(파일시스템·시계 의존이라 3단계의 "Backup 의존성 주입" 이후 테스트하기 쉬워짐).
+- [ ] 대용량 파일(NF-1)에 대한 성능 측정/스트리밍 파싱 검토 없음.
+
+## 리팩토링 로드맵 (클린 코드 → 실행 순서)
+
+아래는 같은 이슈들을 "무엇이 문제인가"가 아니라 "어떤 순서로, 어떤 안전장치를 갖추고 고쳐야 하는가"로 재구성한 것이다. 원칙은 하나: **테스트 없는 리팩토링은 리팩토링이 아니라 도박이다.** 커버리지가 없는 `CommandDispatcher`/`Repl`을 먼저 손대면 회귀를 발견할 방법이 없으므로, 안전망(0단계)을 깔기 전에는 구조를 바꾸지 않는다. 각 단계는 앞 단계가 만든 이음매(seam)에 의존하므로 순서를 건너뛰면 다음 단계가 더 위험해진다.
+
+### 0단계 — 안전망 확보 (Characterization Test), 다른 모든 단계의 전제조건
+
+- [x] **Crud/Search/SchemaValidator에 특성화 테스트 추가**: 셋 다 순수 함수형(입출력만 있고 `cout`/`cin`/파일시스템 협력 객체 없음)이라 지금 당장 테스트 비용이 가장 싸다. 아래 1~4단계에서 이 세 클래스의 내부 구조를 바꿀 것이므로, 그 전에 현재 동작을 고정하는 테스트부터 채운다. 순서를 반대로 하면(코드 먼저 바꾸고 테스트는 나중에) 리팩토링이 새 버그를 심었는지 알 방법이 없다. → `tests/test_crud.cpp`(15케이스), `tests/test_search.cpp`(2케이스), `tests/test_schema_validator.cpp`(4케이스) 추가, 전체 24케이스/45assertion 통과.
+- [ ] **CommandDispatcher/Repl에 출력 이음매(seam) 도입**: `std::cout`/`std::cin`을 직접 호출하는 한 이 두 클래스는 테스트할 수 없다. 출력을 받는 추상 인터페이스(예: `interface Sink { void print(std::string); }`)를 매개변수나 멤버로 주입받게 한 뒤, 2단계(SRP 분리)를 진행한다. 이 이음매가 없으면 "명령 처리 로직을 뽑아냈더니 출력 순서가 바뀌었다" 같은 회귀를 눈으로만 잡아야 한다.
+
+### 1단계 — 저위험 추출 (동작 변경 없음, 순수 기계적 리팩토링)
+
+0단계 테스트가 있으면 아래는 Extract Method/Constant 수준의 기계적 변경이라 가장 먼저, 가장 안전하게 처리할 수 있다.
+
+- [x] **Extract Method — `CommandDispatcher::applyChange(op, path, oldValue, newValue)`**: `cmdSet`/`cmdAdd`/`cmdDelete`에 반복되는 `save(); history_->record({...})` 블록을 하나로 합친다. 세 곳을 동시에 고치다 하나를 빠뜨리는 사고를 원천적으로 막는다.
+- [x] **Extract Method — `Crud::ensureContainer(current, wantArray, createMissing)`**: `step()`의 `Kind::Key`/`Kind::Append` 분기에 복붙된 "타입 불일치 → createMissing이고 null이면 변환, 아니면 throw" 구조를 하나의 헬퍼로 합친다.
+- [x] **Replace Magic Literal with Named Constant**: `.backup`, `.history.jsonl`, `.tmp`, `dump(2)`의 들여쓰기 폭, `SchemaValidator`의 `"$"`/`"$."` 경로 접두사를 각 클래스의 `static constexpr`로 추출한다. 동작은 그대로이므로 테스트로 즉시 확인 가능.
+- [x] **Introduce to_json/from_json — `HistoryEntry`**: `History::record`/`load`가 각각 손으로 나열하는 5개 필드 매핑을 `NLOHMANN_DEFINE_TYPE_INTRUSIVE(HistoryEntry, ...)`로 단일화해 두 함수가 어긋날 가능성을 제거한다.
+
+### 2단계 — 책임 분리 (SRP), 1단계가 끝난 뒤에만 안전
+
+1단계에서 로직이 이미 헬퍼로 뽑혀 있어야 클래스를 가르는 경계가 명확해진다. 순서를 뒤집으면(먼저 클래스를 가르고 나중에 중복 제거) 중복 코드가 두 클래스에 걸쳐 퍼지게 된다.
+
+- [ ] **Extract Class — CommandDispatcher를 "명령 처리(순수 로직)"와 "콘솔 출력"으로 분리**: 0단계에서 만든 출력 이음매를 이용해, 각 `cmd*`가 문자열/구조화된 결과를 반환하고 별도의 `ConsolePresenter`가 그 결과를 포맷팅해 출력하도록 나눈다. 이렇게 하면 명령 로직만 stdout 없이 테스트할 수 있고, 나중에 다른 UI를 붙일 때 Presenter만 교체하면 된다.
+- [ ] **Unify Error Handling Policy**: "인자 누락 → 사용법 출력 후 return"과 "도메인 오류 → throw"라는 두 가지 오류 처리 방식 중 하나로 통일한다(예: 인자 검증도 예외로 통일). 2단계에서 명령 처리와 출력을 분리하는 시점에 함께 정리해야, 분리된 두 계층 사이의 오류 전달 방식도 한 번에 확정된다.
+- [ ] **Encapsulate Field — `JsonDocument::root()`**: 가변 참조를 그대로 넘기는 대신 `mutate(std::function<void(json&)>)` 또는 `apply(const Crud::Command&)` 형태의 API로 바꿔, `Crud`가 `JsonDocument`를 우회해 내부를 직접 건드리지 못하게 한다. 이 변경은 `Crud::set/add/remove`의 시그니처에 영향을 주므로 2단계(CommandDispatcher 분리) 이후에 하면 호출부를 한 번만 고치게 된다.
+
+### 3단계 — 설계 재구성 (동작이 바뀌는, 위험도가 더 높은 변경)
+
+여기부터는 단순 추출이 아니라 구조 자체를 바꾸는 리팩토링이라, 0~2단계의 테스트/이음매가 갖춰진 뒤에 진행한다.
+
+- [ ] **Replace Flat Validation with Recursive Structure — SchemaValidator**: `validate(schema, data)`를 `validate(schema, data, path)`로 바꿔 `properties` 내부의 `type: "object"`/`"array"`를 재귀적으로 내려가게 재설계한다. "스키마 검증 심화"(F-17) 기능을 얹기 전에 구조부터 재귀 형태로 바꿔야, 기능 추가가 증분이 아니라 전면 재작성이 되는 것을 피할 수 있다.
+- [ ] **Introduce Seam — Backup의 시계/파일시스템 의존성 주입**: `system_clock::now()`와 `std::filesystem` 직접 호출을 인터페이스 뒤로 옮겨 테스트에서 가짜 시계·가짜 디렉터리를 주입할 수 있게 한다. 동시에 같은 밀리초 충돌 문제(파일명에 카운터 추가 등)도 함께 해결한다.
+
+### 보류 (지금 손대지 않는 이유를 남겨둠 — YAGNI)
+
+- [ ] **Repl::tokenize의 3토큰 전용 파서**: 지금 명령들은 모두 인자 2개 이하만 쓰므로 당장 문제를 일으키지 않는다. 인자 3개 이상을 받는 명령이 실제로 추가되기 전에 범용 토크나이저로 미리 바꾸는 것은 과도한 일반화(YAGNI 위반) 소지가 있다. "기능 미구현" 섹션의 검색 비교 연산자(F-13)처럼 다중 인자 명령이 실제로 필요해지는 시점에 함께 재설계한다.
