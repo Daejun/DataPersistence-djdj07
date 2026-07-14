@@ -51,7 +51,7 @@ src/
   JsonDocument.*       JSON 파일 로드/저장(atomic write)
   Crud.*               경로 기반 조회/생성/수정/삭제
   Search.*             키 기반 트리 검색
-  SchemaValidator.*     type/required/properties 기반 재귀적 스키마 검증
+  SchemaValidator.*     type/required/properties/items/pattern/min·max 재귀적 스키마 검증
   History.*            변경 이력 기록(JSON Lines)
   Backup.*             저장 전 백업 파일 생성(시계 주입 가능)
   CommandProcessor.*    명령 해석/실행(순수 로직, std::string 반환)
@@ -67,7 +67,6 @@ examples/              샘플 JSON 및 스키마
 이 구조는 PRD의 뼈대를 코드로 옮긴 초기 스캐폴드다. 아래는 PRD 대비 단순화되었거나 아직 구현되지 않은 부분이다.
 
 - 검색은 키 이름 완전 일치만 지원(PRD F-13의 비교 연산자 `==`, `>`, `contains` 등 미구현)
-- 스키마 검증은 `type`/`required`/`properties.type`을 임의 깊이까지 재귀적으로 검사하지만, 배열 아이템 스키마·패턴/범위(min/max, regex) 검사는 미구현(F-17)
 - 키 삽입 순서는 `nlohmann::ordered_json` 사용으로 보존되지만(F-3 일부), 원본의 들여쓰기 스타일이나 주석까지 보존하지는 않는다(JSON 자체가 주석을 지원하지 않고, DOM 기반 파서라 원본 공백을 기억하지 않음 — 완전한 바이트 단위 보존은 범위 밖)
 - 백업/이력 보관 정책(최대 개수, 만료 기간) 및 롤백 명령 미구현
 

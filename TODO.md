@@ -11,7 +11,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 
 - [ ] **검색 조건 연산자**: 현재 `search <key>`는 키 이름 완전 일치만 지원. `==`, `!=`, `>`, `<`, `contains` 등 비교 연산자 기반 필터링 미구현(F-13).
 - [ ] **검색 결과 연계 일괄 작업**: 필터링된 결과에 대해 일괄 삭제/수정하는 기능 없음(F-15).
-- [ ] **스키마 검증 심화**: 현재 루트 레벨 `type`/`required`/`properties.type`만 검사. 중첩 객체 재귀 검증, 배열 아이템 스키마, 패턴/범위(min/max, regex) 검사 미구현(F-17).
+- [x] ~~스키마 검증 심화~~ → 3단계에서 이미 만든 재귀 구조(`validateNode`)에 `items`(배열 원소 스키마, 중첩 배열-객체 조합까지 재귀 확인), `pattern`(`std::regex`), `minimum`/`maximum`(숫자 범위) 검사를 추가했다. 새 테스트 5개(`tests/test_schema_validator.cpp`, 총 11케이스)로 검증(F-17).
 - [x] **원본 포맷 보존(키 순서만)**: `nlohmann::json`(내부적으로 키를 알파벳순 정렬)을 `nlohmann::ordered_json`(삽입 순서 유지)으로 전면 교체했다. `JsonDocument`/`Crud`/`Search`/`SchemaValidator`/`History`/`CommandProcessor`와 관련 테스트 전부를 이 타입으로 바꿨다. `HistoryEntry`는 `NLOHMANN_DEFINE_TYPE_INTRUSIVE`가 내부적으로 `nlohmann::json`을 하드코딩하고 있어 `ordered_json`과 호환되지 않는 것을 발견해, 수동 `to_json`/`from_json` 프렌드 함수로 대체했다. **범위 밖으로 남긴 것**: JSON은 주석을 지원하지 않고 DOM 파서는 원본 공백/들여쓰기를 기억하지 않으므로, 완전한 바이트 단위 포맷 보존(주석, 커스텀 들여쓰기)은 이번에 다루지 않았다 — 필요하다면 원본 텍스트를 별도로 보관하고 diff 패치를 적용하는 식의 훨씬 큰 작업이 된다.
 - [ ] **백업/이력 보관 정책**: 백업 최대 개수, 보관 기간 등의 정책 미구현(F-24). 현재는 무한정 누적됨.
 - [ ] **롤백 명령**: 이력 조회(`history`)는 되지만 특정 시점으로 되돌리는 `rollback` 명령이 없음(F-23).
