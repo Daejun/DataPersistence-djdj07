@@ -1,43 +1,20 @@
 #pragma once
 
-#include <memory>
 #include <string>
 #include <vector>
 
-#include "Backup.h"
-#include "History.h"
-#include "JsonDocument.h"
+#include "CommandProcessor.h"
 
 namespace jsoncrud {
 
+// CommandProcessor가 반환한 결과 문자열을 콘솔에 출력하는 얇은 어댑터.
+// 명령 처리 로직 자체는 CommandProcessor에 있으며 여기서는 I/O만 담당한다.
 class CommandDispatcher {
 public:
-    CommandDispatcher();
-
     void execute(const std::vector<std::string>& args);
 
 private:
-    static constexpr const char* kBackupDir = ".backup";
-    static constexpr const char* kHistoryFileSuffix = ".history.jsonl";
-
-    JsonDocument document_;
-    Backup backup_{kBackupDir};
-    std::unique_ptr<History> history_;
-
-    void cmdLoad(const std::vector<std::string>& args);
-    void cmdGet(const std::vector<std::string>& args);
-    void cmdSet(const std::vector<std::string>& args);
-    void cmdAdd(const std::vector<std::string>& args);
-    void cmdDelete(const std::vector<std::string>& args);
-    void cmdSearch(const std::vector<std::string>& args);
-    void cmdValidate(const std::vector<std::string>& args);
-    void cmdHistory(const std::vector<std::string>& args);
-    void cmdHelp();
-
-    void ensureLoaded() const;
-    void save();
-    void applyChange(const std::string& operation, const std::string& path,
-                      const nlohmann::json& oldValue, const nlohmann::json& newValue);
+    CommandProcessor processor_;
 };
 
 } // namespace jsoncrud

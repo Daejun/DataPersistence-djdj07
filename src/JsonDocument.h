@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 
 #include <nlohmann/json.hpp>
 
@@ -12,7 +13,7 @@ public:
     void save(const std::filesystem::path& file) const;
 
     const nlohmann::json& root() const { return root_; }
-    nlohmann::json& root() { return root_; }
+    void mutate(const std::function<void(nlohmann::json&)>& fn) { fn(root_); }
 
     bool hasFile() const { return !currentFile_.empty(); }
     const std::filesystem::path& currentFile() const { return currentFile_; }

@@ -22,6 +22,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 - [ ] `get`이 내부적으로 `nlohmann::json` 전체를 복사(`Crud::get`)해서 조회함 — 대용량 파일에서 비효율적. const 버전의 `resolve`를 만들어 복사 없이 조회하도록 개선.
 - [x] ~~CRUD/Search/History/Backup 각각에 대한 단위 테스트 없음~~ → `Crud`/`Search`/`SchemaValidator`는 특성화 테스트 추가 완료(`tests/test_crud.cpp`, `tests/test_search.cpp`, `tests/test_schema_validator.cpp`). `History`/`Backup`은 여전히 테스트 없음(파일시스템·시계 의존이라 3단계의 "Backup 의존성 주입" 이후 테스트하기 쉬워짐).
 - [ ] 대용량 파일(NF-1)에 대한 성능 측정/스트리밍 파싱 검토 없음.
+- [ ] **`CommandProcessor`는 이제 테스트 가능하지만 아직 테스트가 없음**: 2단계에서 `cmd*`가 `std::string`을 반환하도록 분리되어 `std::cout` 없이도 `execute(args)`의 반환값만으로 단위 테스트할 수 있게 됐다. `load`/`get`/`set`/`add`/`delete`/`search`/`validate`/`history`/오류 케이스(사용법, 알 수 없는 명령어, 스키마 파일 없음)에 대한 테스트를 `tests/test_command_processor.cpp`로 추가할 것.
 
 ## 리팩토링 로드맵 (클린 코드 → 실행 순서)
 
@@ -30,7 +31,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 ### 0단계 — 안전망 확보 (Characterization Test), 다른 모든 단계의 전제조건
 
 - [x] **Crud/Search/SchemaValidator에 특성화 테스트 추가**: 셋 다 순수 함수형(입출력만 있고 `cout`/`cin`/파일시스템 협력 객체 없음)이라 지금 당장 테스트 비용이 가장 싸다. 아래 1~4단계에서 이 세 클래스의 내부 구조를 바꿀 것이므로, 그 전에 현재 동작을 고정하는 테스트부터 채운다. 순서를 반대로 하면(코드 먼저 바꾸고 테스트는 나중에) 리팩토링이 새 버그를 심었는지 알 방법이 없다. → `tests/test_crud.cpp`(15케이스), `tests/test_search.cpp`(2케이스), `tests/test_schema_validator.cpp`(4케이스) 추가, 전체 24케이스/45assertion 통과.
-- [ ] **CommandDispatcher/Repl에 출력 이음매(seam) 도입**: `std::cout`/`std::cin`을 직접 호출하는 한 이 두 클래스는 테스트할 수 없다. 출력을 받는 추상 인터페이스(예: `interface Sink { void print(std::string); }`)를 매개변수나 멤버로 주입받게 한 뒤, 2단계(SRP 분리)를 진행한다. 이 이음매가 없으면 "명령 처리 로직을 뽑아냈더니 출력 순서가 바뀌었다" 같은 회귀를 눈으로만 잡아야 한다.
+- [x] ~~CommandDispatcher/Repl에 출력 이음매(seam) 도입~~ → 2단계에서 `CommandProcessor`를 분리하며 해결. 별도 `Sink` 인터페이스 대신 `cmd*`가 `std::string`을 반환하게 해서 그 반환값 자체가 이음매가 되도록 했다(테스트가 `cout`을 가로챌 필요가 없어짐). `Repl`은 여전히 `std::cin`에 직접 결합되어 있으나, `CommandDispatcher`/`CommandProcessor`는 이제 완전히 테스트 가능하다 — `Repl`의 입력 이음매는 필요해지면 별도로 다룬다.
 
 ### 1단계 — 저위험 추출 (동작 변경 없음, 순수 기계적 리팩토링)
 
@@ -45,9 +46,9 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 
 1단계에서 로직이 이미 헬퍼로 뽑혀 있어야 클래스를 가르는 경계가 명확해진다. 순서를 뒤집으면(먼저 클래스를 가르고 나중에 중복 제거) 중복 코드가 두 클래스에 걸쳐 퍼지게 된다.
 
-- [ ] **Extract Class — CommandDispatcher를 "명령 처리(순수 로직)"와 "콘솔 출력"으로 분리**: 0단계에서 만든 출력 이음매를 이용해, 각 `cmd*`가 문자열/구조화된 결과를 반환하고 별도의 `ConsolePresenter`가 그 결과를 포맷팅해 출력하도록 나눈다. 이렇게 하면 명령 로직만 stdout 없이 테스트할 수 있고, 나중에 다른 UI를 붙일 때 Presenter만 교체하면 된다.
-- [ ] **Unify Error Handling Policy**: "인자 누락 → 사용법 출력 후 return"과 "도메인 오류 → throw"라는 두 가지 오류 처리 방식 중 하나로 통일한다(예: 인자 검증도 예외로 통일). 2단계에서 명령 처리와 출력을 분리하는 시점에 함께 정리해야, 분리된 두 계층 사이의 오류 전달 방식도 한 번에 확정된다.
-- [ ] **Encapsulate Field — `JsonDocument::root()`**: 가변 참조를 그대로 넘기는 대신 `mutate(std::function<void(json&)>)` 또는 `apply(const Crud::Command&)` 형태의 API로 바꿔, `Crud`가 `JsonDocument`를 우회해 내부를 직접 건드리지 못하게 한다. 이 변경은 `Crud::set/add/remove`의 시그니처에 영향을 주므로 2단계(CommandDispatcher 분리) 이후에 하면 호출부를 한 번만 고치게 된다.
+- [x] **Extract Class — CommandDispatcher를 "명령 처리(순수 로직)"와 "콘솔 출력"으로 분리**: 애초 계획한 `OutputSink` 인터페이스 주입 대신, `cmd*`가 `std::cout` 없이 결과를 `std::string`으로 반환하는 더 단순한 형태로 구현했다(반환값 자체가 이미 이음매라 별도 인터페이스가 불필요했다). 새 `CommandProcessor`(순수 로직, `execute(args) -> std::string`)와 `CommandDispatcher`(그 결과를 `std::cout`에 출력만 하는 얇은 어댑터)로 분리. `main.cpp`/`Repl.cpp`는 `CommandDispatcher` 호출부를 그대로 쓰므로 변경 없음.
+- [x] **Unify Error Handling Policy**: 인자 검증도 `std::invalid_argument`를 던지도록 통일해 `CommandProcessor::execute`의 단일 `catch` 블록에서 전부 `"오류: " + e.what()`로 반환한다. **의도된 표시 문구 변경**: 기존에는 "사용법: ...", "스키마 파일을 열 수 없습니다: ...", "알 수 없는 명령어입니다: ..."가 접두사 없이 출력됐지만, 이제 다른 오류들과 동일하게 `오류: ` 접두사가 붙는다(예: `오류: 사용법: get <path>`). 정상 응답(로드/수정/추가/삭제 완료, 검색/이력 결과)의 텍스트는 리팩토링 전과 동일.
+- [x] **Encapsulate Field — `JsonDocument::root()`**: 가변 `root()` getter를 제거하고 `mutate(std::function<void(json&)>)`를 추가했다. `Crud::set/add/remove`의 시그니처는 그대로 두어(`nlohmann::json&`를 직접 받음) 기존 `Crud` 단위 테스트가 전부 그대로 통과하도록 하고, `CommandProcessor`가 `document_.mutate([&](auto& root){ Crud::set(root, ...); })` 형태로 감싸 호출하도록만 바꿨다.
 
 ### 3단계 — 설계 재구성 (동작이 바뀌는, 위험도가 더 높은 변경)
 

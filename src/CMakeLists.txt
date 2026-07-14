@@ -6,6 +6,7 @@ add_library(json_crud_core
     SchemaValidator.cpp
     History.cpp
     Backup.cpp
+    CommandProcessor.cpp
     CommandDispatcher.cpp
     Repl.cpp
 )
