@@ -20,7 +20,7 @@ PRD([prd.md](prd.md)) 대비 현재 스캐폴드에서 비어 있거나 단순�
 ## 품질 / 인프라
 
 - [ ] `get`이 내부적으로 `nlohmann::json` 전체를 복사(`Crud::get`)해서 조회함 — 대용량 파일에서 비효율적. const 버전의 `resolve`를 만들어 복사 없이 조회하도록 개선.
-- [x] ~~CRUD/Search/History/Backup 각각에 대한 단위 테스트 없음~~ → `Crud`/`Search`/`SchemaValidator`/`Backup`은 테스트 추가 완료(`tests/test_crud.cpp`, `tests/test_search.cpp`, `tests/test_schema_validator.cpp`, `tests/test_backup.cpp`). `History`만 아직 테스트 없음(파일 I/O 의존 — `Backup`처럼 시계/디렉터리를 주입하거나 임시 디렉터리로 직접 테스트 가능).
+- [x] ~~CRUD/Search/History/Backup 각각에 대한 단위 테스트 없음~~ → `Crud`/`Search`/`SchemaValidator`/`Backup`/`History` 전부 테스트 추가 완료(`tests/test_crud.cpp`, `tests/test_search.cpp`, `tests/test_schema_validator.cpp`, `tests/test_backup.cpp`, `tests/test_history.cpp`). `History`는 실제 파일 I/O를 임시 디렉터리에 대해 직접 수행하는 방식으로 테스트(`record`→`load` 라운드트립, 다중 기록 순서 보존, 존재하지 않는 로그 파일 조회, null old/new 값 보존).
 - [ ] 대용량 파일(NF-1)에 대한 성능 측정/스트리밍 파싱 검토 없음.
 - [ ] **`CommandProcessor`는 이제 테스트 가능하지만 아직 테스트가 없음**: 2단계에서 `cmd*`가 `std::string`을 반환하도록 분리되어 `std::cout` 없이도 `execute(args)`의 반환값만으로 단위 테스트할 수 있게 됐다. `load`/`get`/`set`/`add`/`delete`/`search`/`validate`/`history`/오류 케이스(사용법, 알 수 없는 명령어, 스키마 파일 없음)에 대한 테스트를 `tests/test_command_processor.cpp`로 추가할 것.
 
