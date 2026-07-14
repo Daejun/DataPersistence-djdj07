@@ -1,0 +1,7 @@
+build/
+.backup/
+*.history.jsonl
+.vs/
+.vscode/
+*.user
+CMakeUserPresets.json

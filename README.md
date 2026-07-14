@@ -1,0 +1,67 @@
+# json_crud
+
+JSON 파일을 파싱하고 CRUD, 검색/필터링, 스키마 검증, 백업/변경이력을 제공하는 C++ 콘솔 애플리케이션. 상세 요구사항은 [prd.md](prd.md) 참고.
+
+## 빌드
+
+```
+cmake -S . -B build
+cmake --build build
+```
+
+CMake의 `FetchContent`가 빌드 시 [nlohmann/json](https://github.com/nlohmann/json)과 [Catch2](https://github.com/catchorg/Catch2)를 자동으로 내려받는다(인터넷 연결 필요).
+
+## 실행
+
+REPL 모드:
+
+```
+./build/src/json_crud
+> load examples/sample.json
+> get users[0].name
+> set users[0].name "Alicia"
+> search name
+> validate examples/schema.json
+> history
+> exit
+```
+
+단일 명령 모드:
+
+```
+./build/src/json_crud load examples/sample.json
+```
+
+## 테스트
+
+```
+ctest --test-dir build
+```
+
+## 프로젝트 구조
+
+```
+src/
+  JsonPath.*          경로 문법(예: users[0].name, items[*], items[]) 파싱
+  JsonDocument.*       JSON 파일 로드/저장(atomic write)
+  Crud.*               경로 기반 조회/생성/수정/삭제
+  Search.*             키 기반 트리 검색
+  SchemaValidator.*     type/required/properties 기반 최소 스키마 검증
+  History.*            변경 이력 기록(JSON Lines)
+  Backup.*             저장 전 백업 파일 생성
+  CommandDispatcher.*   명령어 파싱 및 각 기능 연결
+  Repl.*                대화형 콘솔 루프
+  main.cpp              REPL / 단일 명령 모드 진입점
+tests/                 Catch2 기반 단위 테스트
+examples/              샘플 JSON 및 스키마
+```
+
+## 현재 범위 및 남은 작업
+
+이 구조는 PRD의 뼈대를 코드로 옮긴 초기 스캐폴드다. 아래는 PRD 대비 단순화되었거나 아직 구현되지 않은 부분이다.
+
+- 검색은 키 이름 완전 일치만 지원(PRD F-13의 비교 연산자 `==`, `>`, `contains` 등 미구현)
+- 스키마 검증은 루트 레벨 `type`/`required`/`properties.type`만 검사(중첩 스키마, 패턴/범위 검사 미구현)
+- 원본 JSON의 키 순서·포맷 보존은 nlohmann::json 기본 동작에 의존(PRD F-3의 완전한 스타일 보존은 별도 작업 필요)
+- 백업/이력 보관 정책(최대 개수, 만료 기간) 및 롤백 명령 미구현
+- 삭제 확인 프롬프트(F-10) 미구현 — 현재는 즉시 삭제
