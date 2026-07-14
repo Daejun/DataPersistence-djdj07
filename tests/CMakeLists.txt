@@ -9,6 +9,9 @@ list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 
 add_executable(json_crud_tests
     test_json_path.cpp
+    test_crud.cpp
+    test_search.cpp
+    test_schema_validator.cpp
 )
 target_link_libraries(json_crud_tests PRIVATE json_crud_core Catch2::Catch2WithMain)
 
