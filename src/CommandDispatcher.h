@@ -17,8 +17,11 @@ public:
     void execute(const std::vector<std::string>& args);
 
 private:
+    static constexpr const char* kBackupDir = ".backup";
+    static constexpr const char* kHistoryFileSuffix = ".history.jsonl";
+
     JsonDocument document_;
-    Backup backup_{".backup"};
+    Backup backup_{kBackupDir};
     std::unique_ptr<History> history_;
 
     void cmdLoad(const std::vector<std::string>& args);
@@ -33,6 +36,8 @@ private:
 
     void ensureLoaded() const;
     void save();
+    void applyChange(const std::string& operation, const std::string& path,
+                      const nlohmann::json& oldValue, const nlohmann::json& newValue);
 };
 
 } // namespace jsoncrud

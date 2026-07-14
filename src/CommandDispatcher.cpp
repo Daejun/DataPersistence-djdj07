@@ -38,13 +38,21 @@ void CommandDispatcher::save() {
     document_.save(document_.currentFile());
 }
 
+void CommandDispatcher::applyChange(const std::string& operation, const std::string& path,
+                                     const nlohmann::json& oldValue, const nlohmann::json& newValue) {
+    save();
+    if (history_) {
+        history_->record({nowTimestamp(), operation, path, oldValue, newValue});
+    }
+}
+
 void CommandDispatcher::cmdLoad(const std::vector<std::string>& args) {
     if (args.empty()) {
         std::cout << "사용법: load <file>\n";
         return;
     }
     document_.load(args[0]);
-    history_ = std::make_unique<History>(args[0] + ".history.jsonl");
+    history_ = std::make_unique<History>(args[0] + kHistoryFileSuffix);
     std::cout << "로드 완료: " << args[0] << "\n";
 }
 
@@ -67,10 +75,7 @@ void CommandDispatcher::cmdSet(const std::vector<std::string>& args) {
     auto oldValue = Crud::get(document_.root(), args[0]);
     auto newValue = nlohmann::json::parse(args[1]);
     Crud::set(document_.root(), args[0], newValue);
-    save();
-    if (history_) {
-        history_->record({nowTimestamp(), "set", args[0], oldValue, newValue});
-    }
+    applyChange("set", args[0], oldValue, newValue);
     std::cout << "수정 완료: " << args[0] << "\n";
 }
 
@@ -82,10 +87,7 @@ void CommandDispatcher::cmdAdd(const std::vector<std::string>& args) {
     }
     auto newValue = nlohmann::json::parse(args[1]);
     Crud::add(document_.root(), args[0], newValue);
-    save();
-    if (history_) {
-        history_->record({nowTimestamp(), "add", args[0], nullptr, newValue});
-    }
+    applyChange("add", args[0], nullptr, newValue);
     std::cout << "추가 완료: " << args[0] << "\n";
 }
 
@@ -97,10 +99,7 @@ void CommandDispatcher::cmdDelete(const std::vector<std::string>& args) {
     }
     auto oldValue = Crud::get(document_.root(), args[0]);
     Crud::remove(document_.root(), args[0]);
-    save();
-    if (history_) {
-        history_->record({nowTimestamp(), "delete", args[0], oldValue, nullptr});
-    }
+    applyChange("delete", args[0], oldValue, nullptr);
     std::cout << "삭제 완료: " << args[0] << "\n";
 }
 
