@@ -5,6 +5,13 @@
 
 namespace jsoncrud {
 
+namespace {
+
+constexpr const char* kTempSuffix = ".tmp";
+constexpr int kIndentWidth = 2;
+
+} // namespace
+
 void JsonDocument::load(const std::filesystem::path& file) {
     std::ifstream in(file);
     if (!in) {
@@ -24,14 +31,14 @@ void JsonDocument::load(const std::filesystem::path& file) {
 
 void JsonDocument::save(const std::filesystem::path& file) const {
     auto tmp = file;
-    tmp += ".tmp";
+    tmp += kTempSuffix;
 
     {
         std::ofstream out(tmp);
         if (!out) {
             throw std::runtime_error("임시 파일을 생성할 수 없습니다: " + tmp.string());
         }
-        out << root_.dump(2);
+        out << root_.dump(kIndentWidth);
     }
 
     std::filesystem::rename(tmp, file);

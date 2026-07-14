@@ -4,6 +4,8 @@ namespace jsoncrud {
 
 namespace {
 
+constexpr const char* kRootPath = "$";
+
 bool typeMatches(const nlohmann::json& value, const std::string& type) {
     if (type == "object") return value.is_object();
     if (type == "array") return value.is_array();
@@ -23,14 +25,14 @@ std::vector<ValidationError> SchemaValidator::validate(const nlohmann::json& dat
     std::vector<ValidationError> errors;
 
     if (schema_.contains("type") && !typeMatches(data, schema_.at("type").get<std::string>())) {
-        errors.push_back({"$", "타입이 스키마와 일치하지 않습니다: " + schema_.at("type").get<std::string>()});
+        errors.push_back({kRootPath, "타입이 스키마와 일치하지 않습니다: " + schema_.at("type").get<std::string>()});
     }
 
     if (schema_.contains("required") && data.is_object()) {
         for (const auto& field : schema_.at("required")) {
             std::string name = field.get<std::string>();
             if (!data.contains(name)) {
-                errors.push_back({"$." + name, "필수 필드가 없습니다"});
+                errors.push_back({std::string(kRootPath) + "." + name, "필수 필드가 없습니다"});
             }
         }
     }
@@ -43,7 +45,7 @@ std::vector<ValidationError> SchemaValidator::validate(const nlohmann::json& dat
             }
             std::string type = it.value().at("type").get<std::string>();
             if (!typeMatches(data.at(name), type)) {
-                errors.push_back({"$." + name, "타입이 스키마와 일치하지 않습니다: " + type});
+                errors.push_back({std::string(kRootPath) + "." + name, "타입이 스키마와 일치하지 않습니다: " + type});
             }
         }
     }

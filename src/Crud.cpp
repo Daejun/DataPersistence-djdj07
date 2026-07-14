@@ -6,16 +6,22 @@ namespace jsoncrud {
 
 namespace {
 
+void ensureContainer(nlohmann::json* node, bool wantArray, bool createMissing, const std::string& errorMessage) {
+    bool isDesiredKind = wantArray ? node->is_array() : node->is_object();
+    if (!isDesiredKind) {
+        if (createMissing && node->is_null()) {
+            *node = wantArray ? nlohmann::json::array() : nlohmann::json::object();
+        } else {
+            throw std::runtime_error(errorMessage);
+        }
+    }
+}
+
 nlohmann::json* step(nlohmann::json* current, const PathSegment& seg, bool createMissing) {
     switch (seg.kind) {
         case PathSegment::Kind::Key: {
-            if (!current->is_object()) {
-                if (createMissing && current->is_null()) {
-                    *current = nlohmann::json::object();
-                } else {
-                    throw std::runtime_error("경로 오류: 객체가 아닌 노드에 키 '" + seg.key + "' 접근 시도");
-                }
-            }
+            ensureContainer(current, false, createMissing,
+                             "경로 오류: 객체가 아닌 노드에 키 '" + seg.key + "' 접근 시도");
             if (!current->contains(seg.key)) {
                 if (!createMissing) {
                     throw std::runtime_error("경로를 찾을 수 없습니다: " + seg.key);
@@ -34,13 +40,7 @@ nlohmann::json* step(nlohmann::json* current, const PathSegment& seg, bool creat
             return &(*current)[seg.index];
         }
         case PathSegment::Kind::Append: {
-            if (!current->is_array()) {
-                if (createMissing && current->is_null()) {
-                    *current = nlohmann::json::array();
-                } else {
-                    throw std::runtime_error("경로 오류: 배열이 아닌 노드에 요소 추가 시도");
-                }
-            }
+            ensureContainer(current, true, createMissing, "경로 오류: 배열이 아닌 노드에 요소 추가 시도");
             current->push_back(nullptr);
             return &current->back();
         }
