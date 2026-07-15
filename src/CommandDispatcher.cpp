@@ -1,4 +1,4 @@
-#include "CommandDispatcher.h"
+﻿#include "CommandDispatcher.h"
 
 #include <algorithm>
 #include <iostream>

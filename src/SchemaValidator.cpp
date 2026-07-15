@@ -1,4 +1,4 @@
-#include "SchemaValidator.h"
+﻿#include "SchemaValidator.h"
 
 #include <regex>
 
